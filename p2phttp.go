@@ -129,6 +129,9 @@ func (rt *RoundTripper) RoundTrip(r *http.Request) (*http.Response, error) {
 
 	pid, err := peer.Decode(addr)
 	if err != nil {
+		if r.Body != nil {
+			r.Body.Close()
+		}
 		return nil, err
 	}
 
@@ -153,6 +156,7 @@ func (rt *RoundTripper) RoundTrip(r *http.Request) (*http.Response, error) {
 
 	resp, err := http.ReadResponse(bufio.NewReader(conn), r)
 	if err != nil {
+		conn.Close()
 		return resp, err
 	}
 

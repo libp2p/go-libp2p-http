@@ -79,3 +79,29 @@ func TestServerClient(t *testing.T) {
 
 	t.Log(string(text))
 }
+
+type trackingReadCloser struct {
+	closed bool
+}
+
+func (t *trackingReadCloser) Read(p []byte) (int, error) { return 0, io.EOF }
+func (t *trackingReadCloser) Close() error {
+	t.closed = true
+	return nil
+}
+
+func TestRoundTripClosesRequestBodyOnInvalidPeer(t *testing.T) {
+	rt := NewTransport(nil)
+	body := &trackingReadCloser{}
+	req, err := http.NewRequest(http.MethodPost, "libp2p://not-a-valid-peer-id/hello", body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = rt.RoundTrip(req)
+	if err == nil {
+		t.Fatal("expected error for invalid peer ID")
+	}
+	if !body.closed {
+		t.Fatal("expected request Body to be closed when peer.Decode fails")
+	}
+}
